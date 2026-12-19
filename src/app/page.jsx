@@ -2453,6 +2453,15 @@ export default function HomePage() {
                         gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))',
                         gap: '20px'
                     }}>
+                        {(() => {
+                            const isRealImg = (u) => typeof u === 'string' && u.trim() && !u.includes('images.unsplash.com');
+                            const kalgaCamp = campsList?.find(c => c.id === 'cmu7f7c7q0001jf2bn12igi66' || c.id === 'the-nest-kalga' || c.slug === 'the-nest-kalga');
+                            const teddyCamp = campsList?.find(c => c.id === 'pkg-kolukkumalai-teddy-domes' || c.slug === 'kolukkumalai-teddy-domes' || c.id?.includes('teddy'));
+                            const kalgaPhoto = isRealImg(kalgaCamp?.image) ? kalgaCamp.image : (Array.isArray(kalgaCamp?.gallery) ? kalgaCamp.gallery.find(isRealImg) : null);
+                            const teddyPhoto = isRealImg(teddyCamp?.image) ? teddyCamp.image : (Array.isArray(teddyCamp?.gallery) ? teddyCamp.gallery.find(isRealImg) : '/images/teddy/teddy-dome-1.jpg');
+                            const kalgaPrice = Number(kalgaCamp?.price ?? kalgaCamp?.basePrice ?? 0);
+                            const teddyPrice = Number(teddyCamp?.price ?? teddyCamp?.basePrice ?? 0);
+                            return (<>
                         {/* ── CARD 1: The Nest Kalga (LIVE AVAILABLE) ── */}
                         <div
                             onClick={() => router.push('/camps/the-nest-kalga')}
@@ -2478,11 +2487,25 @@ export default function HomePage() {
                                 e.currentTarget.style.borderColor = 'rgba(213,237,85,0.25)';
                             }}
                         >
-                            {/* Image Header — No stock image fallback when real photos not uploaded */}
+                            {/* Image Header — Live PMS photo when available, placeholder only if missing */}
                             <div style={{ height: '220px', position: 'relative', overflow: 'hidden', background: 'radial-gradient(circle at 50% 40%, #162419 0%, #0A130C 100%)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-                                <Mountain size={44} color="#D5ED55" strokeWidth={1.5} style={{ opacity: 0.85 }} />
-                                <span style={{ fontSize: '11px', fontWeight: '800', color: '#D5ED55', letterSpacing: '0.5px', textTransform: 'uppercase' }}>8,000 FT Alpine Sanctuary</span>
-                                <span style={{ fontSize: '10px', color: '#6B8A72', fontWeight: '600' }}>Live Photos Being Verified</span>
+                                {kalgaPhoto ? (
+                                    <>
+                                        <img
+                                            src={kalgaPhoto}
+                                            alt={kalgaCamp?.title || 'The Nest Kalga by Aanandham.Go'}
+                                            style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.9 }}
+                                            loading="lazy"
+                                        />
+                                        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(0,0,0,0.3) 0%, transparent 40%, rgba(0,0,0,0.75) 100%)' }} />
+                                    </>
+                                ) : (
+                                    <>
+                                        <Mountain size={44} color="#D5ED55" strokeWidth={1.5} style={{ opacity: 0.85 }} />
+                                        <span style={{ fontSize: '11px', fontWeight: '800', color: '#D5ED55', letterSpacing: '0.5px', textTransform: 'uppercase' }}>{kalgaCamp?.altitude || '8,000 FT'} Alpine Sanctuary</span>
+                                        <span style={{ fontSize: '10px', color: '#6B8A72', fontWeight: '600' }}>Live Photos Being Verified</span>
+                                    </>
+                                )}
 
                                 {/* Top Badges */}
                                 <div style={{ position: 'absolute', top: '14px', left: '14px', display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
@@ -2566,7 +2589,7 @@ export default function HomePage() {
                                     <div>
                                         <div style={{ fontSize: '10px', fontWeight: '700', color: '#6B8A72', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Starts at</div>
                                         <div style={{ fontFamily: 'var(--font-heading)', fontSize: '22px', fontWeight: '900', color: '#D5ED55', lineHeight: 1 }}>
-                                            ₹249 <span style={{ fontSize: '11px', fontWeight: '600', color: '#A2B6A6' }}>/ bed / night</span>
+                                            {kalgaPrice > 0 ? `₹${kalgaPrice.toLocaleString('en-IN')}` : 'Live Rate'} <span style={{ fontSize: '11px', fontWeight: '600', color: '#A2B6A6' }}>/ bed / night</span>
                                         </div>
                                     </div>
                                     <div style={{ display: 'flex', gap: '8px' }}>
@@ -2645,8 +2668,8 @@ export default function HomePage() {
                             {/* Image Header */}
                             <div style={{ height: '220px', position: 'relative', overflow: 'hidden', background: '#0D1A10' }}>
                                 <img
-                                    src="/images/teddy/teddy-dome-1.jpg"
-                                    alt="Kolukkumalai Teddy's Campsite"
+                                    src={teddyPhoto}
+                                    alt={teddyCamp?.title || "Kolukkumalai Teddy's Campsite"}
                                     style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.88 }}
                                     loading="lazy"
                                 />
@@ -2734,7 +2757,7 @@ export default function HomePage() {
                                     <div>
                                         <div style={{ fontSize: '10px', fontWeight: '700', color: '#6B8A72', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Starts at</div>
                                         <div style={{ fontFamily: 'var(--font-heading)', fontSize: '22px', fontWeight: '900', color: '#D5ED55', lineHeight: 1 }}>
-                                            ₹2,299 <span style={{ fontSize: '11px', fontWeight: '600', color: '#A2B6A6' }}>/ camper</span>
+                                            {teddyPrice > 0 ? `₹${teddyPrice.toLocaleString('en-IN')}` : 'Live Rate'} <span style={{ fontSize: '11px', fontWeight: '600', color: '#A2B6A6' }}>/ camper</span>
                                         </div>
                                     </div>
                                     <div style={{ display: 'flex', gap: '8px' }}>
@@ -2759,7 +2782,6 @@ export default function HomePage() {
                                         <button
                                             onClick={e => {
                                                 e.stopPropagation();
-                                                const teddyCamp = campsList?.find(c => c.id === 'pkg-kolukkumalai-teddy-domes' || c.id?.includes('teddy'));
                                                 if (teddyCamp) {
                                                     setSelectedPackage(teddyCamp);
                                                     setIsBookingModalOpen(true);
@@ -2784,6 +2806,8 @@ export default function HomePage() {
                                 </div>
                             </div>
                         </div>
+                        </>);
+                        })()}
                     </div>
                 </div>
             </motion.section>

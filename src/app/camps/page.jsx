@@ -1,6 +1,9 @@
 import React from 'react';
 import CampsDirectoryClient from './CampsDirectoryClient';
 import { INITIAL_ALL_CAMPS, DEPRECATED_CAMP_IDS } from '@/lib/campsData';
+import { requestPms, pmsTenantId } from '@/lib/pmsServerBridge';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata = {
   title: "All India Wilderness Campsites & High-Altitude Stays | Aanandham.go",
@@ -34,8 +37,25 @@ export const metadata = {
   },
 };
 
-export default function CampsPage() {
-  const activeCamps = INITIAL_ALL_CAMPS.filter(camp => !camp.archived && !DEPRECATED_CAMP_IDS.has(camp.id));
+export default async function CampsPage() {
+  let sourceCamps = INITIAL_ALL_CAMPS;
+  try {
+    const tenantId = pmsTenantId();
+    const result = await requestPms(`/api/properties?tenantId=${encodeURIComponent(tenantId)}`);
+    if (
+      result.status === 200 &&
+      result.payload?.success &&
+      Array.isArray(result.payload.properties) &&
+      result.payload.properties.length > 0 &&
+      (process.env.NODE_ENV !== 'production' || result.payload.source === 'database')
+    ) {
+      sourceCamps = result.payload.properties;
+    }
+  } catch {
+    // Graceful fallback to INITIAL_ALL_CAMPS if PMS bridge is temporarily unreachable
+  }
+
+  const activeCamps = sourceCamps.filter(camp => camp && !camp.archived && !DEPRECATED_CAMP_IDS.has(camp.id));
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.aanandham.in';
 

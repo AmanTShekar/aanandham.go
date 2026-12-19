@@ -557,7 +557,16 @@ export default function CampsDirectoryClient({
                                 </div>
                             </div>
 
-                            {/* ── TWO FEATURED PROPERTY CARDS ── */}
+                            {/* ── TWO FEATURED PROPERTY CARDS (LIVE FROM PMS) ── */}
+                            {(() => {
+                                const kalgaCamp = camps.find(c => c.id === 'cmu7f7c7q0001jf2bn12igi66' || c.id === 'the-nest-kalga' || c.slug === 'the-nest-kalga');
+                                const teddyCamp = camps.find(c => c.id === 'pkg-kolukkumalai-teddy-domes' || c.slug === 'kolukkumalai-teddy-domes' || c.id?.includes('teddy'));
+                                const kalgaPhoto = isRealPhoto(kalgaCamp?.image) ? kalgaCamp.image : (Array.isArray(kalgaCamp?.gallery) ? kalgaCamp.gallery.find(isRealPhoto) : null);
+                                const teddyPhoto = isRealPhoto(teddyCamp?.image) ? teddyCamp.image : (Array.isArray(teddyCamp?.gallery) ? teddyCamp.gallery.find(isRealPhoto) : '/images/teddy/teddy-dome-1.jpg');
+                                const kalgaPrice = Number(kalgaCamp?.price ?? kalgaCamp?.basePrice ?? 0);
+                                const teddyPrice = Number(teddyCamp?.price ?? teddyCamp?.basePrice ?? 0);
+
+                                return (
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: '16px' }}>
 
                                 {/* — Card 1: The Nest Kalga (LIVE FROM PMS) — */}
@@ -567,11 +576,25 @@ export default function CampsDirectoryClient({
                                     onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-3px)'; e.currentTarget.style.boxShadow = '0 12px 40px rgba(0,0,0,0.4)'; }}
                                     onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none'; }}
                                 >
-                                    {/* Image — No stock image fallback when real photos not uploaded */}
+                                    {/* Image — Live PMS photo when available, placeholder only if missing */}
                                     <div style={{ height: '200px', position: 'relative', overflow: 'hidden', background: 'radial-gradient(circle at 50% 40%, #162419 0%, #0A130C 100%)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-                                        <Mountain size={38} color="#D5ED55" strokeWidth={1.5} style={{ opacity: 0.85 }} />
-                                        <span style={{ fontSize: '11px', fontWeight: '800', color: '#D5ED55', letterSpacing: '0.5px', textTransform: 'uppercase' }}>8,000 FT Alpine Sanctuary</span>
-                                        <span style={{ fontSize: '10px', color: '#6B8A72', fontWeight: '600' }}>Live Photos Being Verified</span>
+                                        {kalgaPhoto ? (
+                                            <>
+                                                <img
+                                                    src={kalgaPhoto}
+                                                    alt={kalgaCamp?.title || 'The Nest Kalga by Aanandham.Go'}
+                                                    style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.9 }}
+                                                    loading="lazy"
+                                                />
+                                                <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(0,0,0,0.3) 0%, transparent 40%, rgba(0,0,0,0.7) 100%)' }} />
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Mountain size={38} color="#D5ED55" strokeWidth={1.5} style={{ opacity: 0.85 }} />
+                                                <span style={{ fontSize: '11px', fontWeight: '800', color: '#D5ED55', letterSpacing: '0.5px', textTransform: 'uppercase' }}>{kalgaCamp?.altitude || '8,000 FT'} Alpine Sanctuary</span>
+                                                <span style={{ fontSize: '10px', color: '#6B8A72', fontWeight: '600' }}>Live Photos Being Verified</span>
+                                            </>
+                                        )}
                                         {/* Top badges */}
                                         <div style={{ position: 'absolute', top: '12px', left: '12px', display: 'flex', gap: '6px' }}>
                                             <span style={{ background: '#D5ED55', color: '#121613', fontSize: '10px', fontWeight: '900', padding: '4px 10px', borderRadius: '999px' }}>Cottages &amp; Cabins</span>
@@ -624,7 +647,7 @@ export default function CampsDirectoryClient({
                                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
                                             <div>
                                                 <div style={{ fontSize: '9.5px', fontWeight: '700', color: '#6B8A72', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Starts at</div>
-                                                <div style={{ fontFamily: 'var(--font-heading)', fontSize: '22px', fontWeight: '900', color: '#D5ED55', lineHeight: 1 }}>₹249 <span style={{ fontSize: '11px', fontWeight: '600', color: '#A2B6A6' }}>/ bed / night</span></div>
+                                                <div style={{ fontFamily: 'var(--font-heading)', fontSize: '22px', fontWeight: '900', color: '#D5ED55', lineHeight: 1 }}>{kalgaPrice > 0 ? `₹${kalgaPrice.toLocaleString('en-IN')}` : 'Live Rate'} <span style={{ fontSize: '11px', fontWeight: '600', color: '#A2B6A6' }}>{getPricingUnitLabel(kalgaCamp || { category: 'Hostel', title: 'Nest' })}</span></div>
                                             </div>
                                             <div style={{ display: 'flex', gap: '8px' }}>
                                                 <button onClick={e => { e.stopPropagation(); router.push('/camps/the-nest-kalga'); }} style={{ padding: '9px 16px', borderRadius: '10px', background: 'rgba(255,255,255,0.07)', border: '1px solid rgba(255,255,255,0.15)', color: '#FFFFFF', fontSize: '12px', fontWeight: '800', cursor: 'pointer' }}>Details →</button>
@@ -652,8 +675,8 @@ export default function CampsDirectoryClient({
                                     {/* Image */}
                                     <div style={{ height: '200px', position: 'relative', overflow: 'hidden', background: '#0D1A10' }}>
                                         <img
-                                            src="/images/teddy/teddy-dome-1.jpg"
-                                            alt="Kolukkumalai Teddy's Campsite"
+                                            src={teddyPhoto}
+                                            alt={teddyCamp?.title || "Kolukkumalai Teddy's Campsite"}
                                             style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.88 }}
                                             loading="lazy"
                                         />
@@ -710,16 +733,18 @@ export default function CampsDirectoryClient({
                                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
                                             <div>
                                                 <div style={{ fontSize: '9.5px', fontWeight: '700', color: '#6B8A72', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Starts at</div>
-                                                <div style={{ fontFamily: 'var(--font-heading)', fontSize: '22px', fontWeight: '900', color: '#D5ED55', lineHeight: 1 }}>₹2,299 <span style={{ fontSize: '11px', fontWeight: '600', color: '#A2B6A6' }}>/ camper</span></div>
+                                                <div style={{ fontFamily: 'var(--font-heading)', fontSize: '22px', fontWeight: '900', color: '#D5ED55', lineHeight: 1 }}>{teddyPrice > 0 ? `₹${teddyPrice.toLocaleString('en-IN')}` : 'Live Rate'} <span style={{ fontSize: '11px', fontWeight: '600', color: '#A2B6A6' }}>{getPricingUnitLabel(teddyCamp || { category: 'Camps', title: 'Teddy' })}</span></div>
                                             </div>
                                             <div style={{ display: 'flex', gap: '8px' }}>
                                                 <button onClick={e => { e.stopPropagation(); router.push('/camps/pkg-kolukkumalai-teddy-domes'); }} style={{ padding: '9px 16px', borderRadius: '10px', background: 'rgba(255,255,255,0.07)', border: '1px solid rgba(255,255,255,0.15)', color: '#FFFFFF', fontSize: '12px', fontWeight: '800', cursor: 'pointer' }}>Details →</button>
-                                                <button onClick={e => { e.stopPropagation(); const teddyCamp = camps.find(c => c.id === 'pkg-kolukkumalai-teddy-domes' || c.id?.includes('teddy')); if (teddyCamp) { setSelectedPackageForBooking(teddyCamp); setIsBookingModalOpen(true); } else { router.push('/camps/pkg-kolukkumalai-teddy-domes'); } }} style={{ padding: '9px 16px', borderRadius: '10px', background: '#D5ED55', border: 'none', color: '#121613', fontSize: '12px', fontWeight: '900', cursor: 'pointer' }}>Book Now</button>
+                                                <button onClick={e => { e.stopPropagation(); if (teddyCamp) { setSelectedPackageForBooking(teddyCamp); setIsBookingModalOpen(true); } else { router.push('/camps/pkg-kolukkumalai-teddy-domes'); } }} style={{ padding: '9px 16px', borderRadius: '10px', background: '#D5ED55', border: 'none', color: '#121613', fontSize: '12px', fontWeight: '900', cursor: 'pointer' }}>Book Now</button>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
                             </div>
-                        </div>
+                                );
+                            })()}
                     </div>
                 </div>
             </section>
