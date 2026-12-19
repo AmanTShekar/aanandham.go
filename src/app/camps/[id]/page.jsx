@@ -2,7 +2,7 @@ import React from 'react';
 import { redirect } from 'next/navigation';
 import { INITIAL_ALL_CAMPS, getCampById, getAllCamps } from '../../../lib/campsData';
 import { prisma, isPrismaConfigured } from '@/lib/prisma';
-import { requestPms, pmsTenantId } from '@/lib/pmsServerBridge';
+import { isPmsApiConfigured, requestPms, pmsTenantId } from '@/lib/pmsServerBridge';
 import { fetchLivePropertyDetails, fetchLivePropertyRooms } from '@/lib/pmsLiveAvailability';
 import CampPropertyDetailClient from './CampPropertyDetailClient';
 
@@ -20,8 +20,31 @@ function ensureArray(val, fallback = []) {
 
 async function resolveCamp(id) {
     if (!id) return null;
+    const cleanSlug = String(id).replace(/^pkg-/i, '').trim().toLowerCase();
 
-    // 1. Live PMS query via postgres connection pool (authoritative live database)
+    // 0. Primary Enterprise Path: Fetch live catalog from PMS HTTPS Gateway (1-URL + 1-Key)
+    if (isPmsApiConfigured()) {
+        try {
+            const tenantId = pmsTenantId();
+            const qs = tenantId ? `?tenantId=${encodeURIComponent(tenantId)}` : '';
+            const res = await requestPms(`/api/public/bootstrap${qs}`, { timeoutMs: 4500 });
+            const list = res.status === 200 && Array.isArray(res.payload?.properties)
+                ? res.payload.properties
+                : null;
+            if (list) {
+                const matched = list.find(p =>
+                    String(p.id || '').toLowerCase() === String(id).toLowerCase() ||
+                    String(p.slug || '').toLowerCase() === cleanSlug ||
+                    String(p.slug || '').toLowerCase() === String(id).toLowerCase()
+                );
+                if (matched) return matched;
+            }
+        } catch {
+            // Fall through to legacy DB / static fallback
+        }
+    }
+
+    // 1. Legacy fallback: Live PMS query via postgres connection pool (if PMS_DATABASE_URL is configured)
     try {
         const liveDetails = await fetchLivePropertyDetails(id);
         if (liveDetails) {

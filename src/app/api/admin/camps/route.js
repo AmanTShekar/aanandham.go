@@ -1,21 +1,28 @@
 import { NextResponse } from 'next/server';
 import { getAdminPayload, getClientIp } from '@/lib/authConfig';
 import { checkRateLimit } from '@/lib/redis';
-import { requestPms, pmsTenantId } from '@/lib/pmsServerBridge';
+import { isPmsApiConfigured, pmsTenantId, requestPms } from '@/lib/pmsServerBridge';
 import { fetchAllLiveProperties } from '@/lib/pmsLiveAvailability';
 
 export async function GET(request) {
   const ip = getClientIp(request);
   const limit = await checkRateLimit(`ratelimit:camps_read:${ip}`, 120, 60);
   if (!limit.allowed) return NextResponse.json({ success: false, message: 'Too many requests' }, { status: 429 });
-  try {
-    const tenantId = pmsTenantId();
-    const result = await requestPms(`/api/properties?tenantId=${encodeURIComponent(tenantId)}`);
-    if (result.status === 200 && result.payload?.success && Array.isArray(result.payload.properties) && (process.env.NODE_ENV !== 'production' || result.payload.source === 'database')) {
-      return NextResponse.json(result.payload.properties, { headers: { 'Cache-Control': 'no-store' } });
+  if (isPmsApiConfigured()) {
+    try {
+      const tenantId = pmsTenantId();
+      const qs = tenantId ? `?tenantId=${encodeURIComponent(tenantId)}` : '';
+      const result = await requestPms(`/api/public/bootstrap${qs}`);
+      if (result.status === 200 && result.payload?.success && Array.isArray(result.payload.properties)) {
+        return NextResponse.json(result.payload.properties, { headers: { 'Cache-Control': 'no-store' } });
+      }
+      const fallbackProps = await requestPms(`/api/properties${qs}`);
+      if (fallbackProps.status === 200 && fallbackProps.payload?.success && Array.isArray(fallbackProps.payload.properties)) {
+        return NextResponse.json(fallbackProps.payload.properties, { headers: { 'Cache-Control': 'no-store' } });
+      }
+    } catch {
+      // Fall back to legacy PMS Postgres pool below if configured
     }
-  } catch {
-    // Fall back to direct PMS Postgres pool below
   }
 
   try {
