@@ -153,6 +153,118 @@ export async function fetchLivePropertyRooms(propertyId) {
   }
 }
 
+export async function fetchAllLiveProperties() {
+  const pool = getPgPool();
+  if (!pool) return [];
+
+  try {
+    const res = await pool.query(
+      `SELECT p.id, p.title, p.slug, p.category, p.region, p.location, p.altitude,
+              p."basePrice", p.rating, p.image, p.gallery, p.description,
+              p.inclusions, p.exclusions, p.amenities, p."checkInTime", p."checkOutTime",
+              p."cancellationPolicy", p."isActive", p.latitude, p.longitude, p.phone,
+              COALESCE(
+                json_agg(
+                  json_build_object(
+                    'id', rt.id,
+                    'name', rt.name,
+                    'price', rt."basePrice",
+                    'basePrice', rt."basePrice",
+                    'weekendPrice', rt."weekendPrice",
+                    'capacity', rt.capacity,
+                    'totalUnits', rt."totalUnits",
+                    'description', COALESCE(rt.description, rt.summary, ''),
+                    'features', rt.features,
+                    'inventoryType', rt."inventoryType",
+                    'bedConfig', rt."bedConfig",
+                    'roomSizeSqFt', rt."roomSizeSqFt",
+                    'bathroomType', rt."bathroomType",
+                    'pricingModel', rt."pricingModel",
+                    'images', rt.images
+                  ) ORDER BY rt."basePrice" ASC
+                ) FILTER (WHERE rt.id IS NOT NULL),
+                '[]'::json
+              ) AS rooms
+       FROM "Property" p
+       LEFT JOIN "RoomType" rt ON rt."propertyId" = p.id
+       WHERE p."isActive" = true
+       GROUP BY p.id
+       ORDER BY p.title ASC`
+    );
+
+    return res.rows.map((p) => {
+      const rooms = Array.isArray(p.rooms) ? p.rooms : [];
+      const roomPrices = rooms.map((r) => Number(r.price ?? r.basePrice ?? 0)).filter((n) => n > 0);
+      const basePrice = roomPrices.length > 0 ? Math.min(...roomPrices) : Number(p.basePrice || 0);
+      const gallery = Array.isArray(p.gallery)
+        ? p.gallery.filter(Boolean)
+        : typeof p.gallery === 'string' && p.gallery.trim()
+          ? p.gallery.split(',').map((s) => s.trim()).filter(Boolean)
+          : [];
+      const highlights = Array.isArray(p.amenities)
+        ? p.amenities.filter(Boolean)
+        : typeof p.amenities === 'string' && p.amenities.trim()
+          ? p.amenities.split(',').map((s) => s.trim()).filter(Boolean)
+          : [];
+
+      return {
+        id: p.id,
+        slug: p.slug || p.id,
+        title: p.title || 'Sanctuary',
+        shortTitle: p.title || 'Sanctuary',
+        name: p.title || 'Sanctuary',
+        category: p.category || 'Campsite',
+        price: basePrice,
+        basePrice,
+        originalPrice: basePrice > 0 ? Math.round(basePrice * 1.3) : 0,
+        region: p.region || (p.location ? p.location.split(',')[0].trim() : '') || '',
+        location: p.location || '',
+        altitude: p.altitude || '',
+        rating: Number(p.rating || 5.0),
+        description: p.description || '',
+        highlights,
+        amenities: p.amenities || '',
+        inclusions: Array.isArray(p.inclusions) ? p.inclusions : [],
+        exclusions: Array.isArray(p.exclusions) ? p.exclusions : [],
+        checkInTime: p.checkInTime || '',
+        checkOutTime: p.checkOutTime || '',
+        cancellationPolicy: p.cancellationPolicy || null,
+        latitude: p.latitude !== null && !isNaN(Number(p.latitude)) ? Number(p.latitude) : null,
+        longitude: p.longitude !== null && !isNaN(Number(p.longitude)) ? Number(p.longitude) : null,
+        phone: p.phone && p.phone !== 'null' ? p.phone : null,
+        image: p.image && typeof p.image === 'string' ? p.image.trim() : '',
+        gallery,
+        isAvailable: p.isActive !== false,
+        rooms: rooms.map((rt) => ({
+          id: rt.id,
+          name: rt.name,
+          price: Number(rt.price ?? rt.basePrice ?? basePrice),
+          basePrice: Number(rt.price ?? rt.basePrice ?? basePrice),
+          weekendPrice: rt.weekendPrice ? Number(rt.weekendPrice) : null,
+          capacity: rt.capacity ? (typeof rt.capacity === 'number' ? `${rt.capacity} Persons` : rt.capacity) : '2 Guests',
+          guestCapacity: rt.capacity || 2,
+          totalUnits: Number(rt.totalUnits) || 1,
+          features: Array.isArray(rt.features)
+            ? rt.features
+            : typeof rt.features === 'string'
+              ? rt.features.split(',').map((s) => s.trim()).filter(Boolean)
+              : [],
+          description: rt.description || '',
+          inventoryType: rt.inventoryType || 'PRIVATE_UNIT',
+          bedConfig: rt.bedConfig || '',
+          roomSizeSqFt: rt.roomSizeSqFt || null,
+          bathroomType: rt.bathroomType || '',
+          pricingModel: rt.pricingModel || (rt.inventoryType === 'DORM_BED' ? 'PER_BED' : 'PER_ROOM'),
+          image: Array.isArray(rt.images) && rt.images[0] ? rt.images[0] : typeof rt.images === 'string' ? rt.images : ''
+        }))
+      };
+    });
+  } catch (err) {
+    console.error('[fetchAllLiveProperties error]', err?.message);
+    return [];
+  }
+}
+
 export async function fetchLivePropertyDetails(propertyId) {
   const pool = getPgPool();
   if (!pool) return null;

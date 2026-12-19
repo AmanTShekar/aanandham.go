@@ -2,6 +2,7 @@ import React from 'react';
 import CampsDirectoryClient from './CampsDirectoryClient';
 import { INITIAL_ALL_CAMPS, DEPRECATED_CAMP_IDS } from '@/lib/campsData';
 import { requestPms, pmsTenantId } from '@/lib/pmsServerBridge';
+import { fetchAllLiveProperties } from '@/lib/pmsLiveAvailability';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,6 +40,7 @@ export const metadata = {
 
 export default async function CampsPage() {
   let sourceCamps = INITIAL_ALL_CAMPS;
+  let loadedFromPms = false;
   try {
     const tenantId = pmsTenantId();
     const result = await requestPms(`/api/properties?tenantId=${encodeURIComponent(tenantId)}`);
@@ -50,9 +52,21 @@ export default async function CampsPage() {
       (process.env.NODE_ENV !== 'production' || result.payload.source === 'database')
     ) {
       sourceCamps = result.payload.properties;
+      loadedFromPms = true;
     }
   } catch {
-    // Graceful fallback to INITIAL_ALL_CAMPS if PMS bridge is temporarily unreachable
+    // Fall back to direct PMS Postgres pool below
+  }
+
+  if (!loadedFromPms) {
+    try {
+      const dbProperties = await fetchAllLiveProperties();
+      if (Array.isArray(dbProperties) && dbProperties.length > 0) {
+        sourceCamps = dbProperties;
+      }
+    } catch {
+      // Graceful fallback to INITIAL_ALL_CAMPS if both PMS HTTP and DB pool are unreachable
+    }
   }
 
   const activeCamps = sourceCamps.filter(camp => camp && !camp.archived && !DEPRECATED_CAMP_IDS.has(camp.id));

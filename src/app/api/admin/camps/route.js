@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getAdminPayload, getClientIp } from '@/lib/authConfig';
 import { checkRateLimit } from '@/lib/redis';
 import { requestPms, pmsTenantId } from '@/lib/pmsServerBridge';
+import { fetchAllLiveProperties } from '@/lib/pmsLiveAvailability';
 
 export async function GET(request) {
   const ip = getClientIp(request);
@@ -10,14 +11,23 @@ export async function GET(request) {
   try {
     const tenantId = pmsTenantId();
     const result = await requestPms(`/api/properties?tenantId=${encodeURIComponent(tenantId)}`);
-    if (result.status !== 200 || !result.payload.success || !Array.isArray(result.payload.properties) || (process.env.NODE_ENV === 'production' && result.payload.source !== 'database')) {
-      return NextResponse.json({ success: false, message: 'PMS catalog unavailable' }, { status: 503 });
+    if (result.status === 200 && result.payload?.success && Array.isArray(result.payload.properties) && (process.env.NODE_ENV !== 'production' || result.payload.source === 'database')) {
+      return NextResponse.json(result.payload.properties, { headers: { 'Cache-Control': 'no-store' } });
     }
-    // The public website uses PMS property/room IDs without synthesizing inventory or prices.
-    return NextResponse.json(result.payload.properties, { headers: { 'Cache-Control': 'no-store' } });
   } catch {
-    return NextResponse.json({ success: false, message: 'PMS catalog unavailable' }, { status: 503 });
+    // Fall back to direct PMS Postgres pool below
   }
+
+  try {
+    const dbProperties = await fetchAllLiveProperties();
+    if (Array.isArray(dbProperties) && dbProperties.length > 0) {
+      return NextResponse.json(dbProperties, { headers: { 'Cache-Control': 'no-store' } });
+    }
+  } catch {
+    // Ignore and return 503
+  }
+
+  return NextResponse.json({ success: false, message: 'PMS catalog unavailable' }, { status: 503 });
 }
 
 export async function POST(request) {
