@@ -1,6 +1,6 @@
 import React from 'react';
 import CampsDirectoryClient from './CampsDirectoryClient';
-import { INITIAL_ALL_CAMPS, DEPRECATED_CAMP_IDS } from '@/lib/campsData';
+import { DEPRECATED_CAMP_IDS } from '@/lib/campsData';
 import { requestPms, pmsTenantId } from '@/lib/pmsServerBridge';
 import { fetchAllLiveProperties } from '@/lib/pmsLiveAvailability';
 
@@ -39,7 +39,7 @@ export const metadata = {
 };
 
 export default async function CampsPage() {
-  let sourceCamps = INITIAL_ALL_CAMPS;
+  let sourceCamps = [];
   let loadedFromPms = false;
   try {
     const tenantId = pmsTenantId();
@@ -65,7 +65,7 @@ export default async function CampsPage() {
         sourceCamps = dbProperties;
       }
     } catch {
-      // Graceful fallback to INITIAL_ALL_CAMPS if both PMS HTTP and DB pool are unreachable
+      // No static fallback — live PMS only
     }
   }
 

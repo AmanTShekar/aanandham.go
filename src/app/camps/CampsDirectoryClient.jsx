@@ -12,7 +12,7 @@ import LucideAmenityIcon from '../../components/common/LucideAmenityIcon';
 import VerifiedStayBadge from '../../components/common/VerifiedStayBadge';
 import { SkeletonCampGrid, AssetImage } from '../../components/common/SkeletonLoader';
 import { MapPin, Clock, Heart, Camera, Star, Search, X, Share2, Tent, Sunrise, Flame, Footprints, Telescope, Leaf, Zap, Building2, Home, Compass, Bed, Trees, Mountain, Landmark, Check } from 'lucide-react';
-import { INITIAL_ALL_CAMPS, getAllCamps, getInitialCamps, saveAllCamps, DEPRECATED_CAMP_IDS } from '../../lib/campsData';
+import { saveAllCamps, DEPRECATED_CAMP_IDS } from '../../lib/campsData';
 import { waLink } from '../../lib/whatsapp';
 import { resolvePropertyType, getPricingUnitLabel, PROPERTY_STAY_CATEGORIES } from '../../lib/propertyStayTypes';
 
@@ -58,7 +58,7 @@ export default function CampsDirectoryClient({
     extraContent = null
 }) {
     const router = useRouter();
-    const [camps, setCamps] = useState(() => (initialCamps && initialCamps.length > 0 ? initialCamps : getInitialCamps()));
+    const [camps, setCamps] = useState(() => (Array.isArray(initialCamps) ? initialCamps : []));
     const [isLoading, setIsLoading] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     // In coming-soon mode the grid shows live Kerala basecamps, so default filter to All
@@ -94,7 +94,7 @@ export default function CampsDirectoryClient({
             } finally {
                 setIsLoading(false);
             }
-            setCamps(prev => (prev && prev.length > 0 ? prev : getAllCamps()));
+            setCamps(prev => (Array.isArray(prev) ? prev : []));
         };
 
         refreshCamps();
@@ -107,10 +107,13 @@ export default function CampsDirectoryClient({
         }
 
         const handleStorage = () => {
-            const cached = getAllCamps();
-            if (Array.isArray(cached) && cached.length > 0) {
-                setCamps(cached);
-            }
+            try {
+                const saved = localStorage.getItem('aanandham_admin_properties_v3');
+                const cached = saved ? JSON.parse(saved) : null;
+                if (Array.isArray(cached) && cached.length > 0) {
+                    setCamps(cached.filter(c => c && c.id && !DEPRECATED_CAMP_IDS.has(c.id) && !c.archived));
+                }
+            } catch {}
         };
 
         window.addEventListener('storage', handleStorage);
