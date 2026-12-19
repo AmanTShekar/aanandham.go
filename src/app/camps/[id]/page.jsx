@@ -20,36 +20,35 @@ function ensureArray(val, fallback = []) {
 
 async function resolveCamp(id) {
     if (!id) return null;
-    const cleanSlug = String(id).replace(/^pkg-/i, '').trim().toLowerCase();
 
-    // 0. Primary Enterprise Path: Fetch live catalog from PMS HTTPS Gateway (1-URL + 1-Key)
-    if (isPmsApiConfigured()) {
-        try {
-            const tenantId = pmsTenantId();
-            const qs = tenantId ? `?tenantId=${encodeURIComponent(tenantId)}` : '';
-            const res = await requestPms(`/api/public/bootstrap${qs}`, { timeoutMs: 4500 });
-            const list = res.status === 200 && Array.isArray(res.payload?.properties)
-                ? res.payload.properties
-                : null;
-            if (list) {
-                const matched = list.find(p =>
-                    String(p.id || '').toLowerCase() === String(id).toLowerCase() ||
-                    String(p.slug || '').toLowerCase() === cleanSlug ||
-                    String(p.slug || '').toLowerCase() === String(id).toLowerCase()
-                );
-                if (matched) return matched;
-            }
-        } catch {
-            // Fall through to legacy DB / static fallback
+    // 1. Live PMS HTTP API bridge (authoritative live PMS prices, rooms & media)
+    try {
+        const pmsRes = await requestPms(`/api/properties?tenantId=${encodeURIComponent(pmsTenantId())}`);
+        if (
+            pmsRes?.status === 200 &&
+            pmsRes?.payload?.success &&
+            Array.isArray(pmsRes.payload.properties) &&
+            (process.env.NODE_ENV !== 'production' || pmsRes.payload.source === 'database')
+        ) {
+            const cleanTarget = String(id).toLowerCase().replace('pkg-', '').trim();
+            const liveMatch = pmsRes.payload.properties.find(p => {
+                const cleanPId = String(p.id).toLowerCase().replace('pkg-', '').trim();
+                const cleanPSlug = String(p.slug || '').toLowerCase().replace('pkg-', '').trim();
+                return p.id === id || p.slug === id || cleanPId === cleanTarget || cleanPSlug === cleanTarget;
+            });
+            if (liveMatch) return liveMatch;
         }
+    } catch {
+        // Fall back to direct PMS Postgres pool below
     }
 
-    // 1. Legacy fallback: Live PMS query via postgres connection pool (if PMS_DATABASE_URL is configured)
+    // 2. Live PMS query via postgres connection pool (authoritative live database)
     try {
         const liveDetails = await fetchLivePropertyDetails(id);
         if (liveDetails) {
             const liveRooms = await fetchLivePropertyRooms(id);
-            const basePrice = Number(liveDetails.basePrice || 0);
+            const roomPrices = (Array.isArray(liveRooms) ? liveRooms : []).map(rt => Number(rt.price ?? rt.basePrice ?? 0)).filter(n => n > 0);
+            const basePrice = roomPrices.length > 0 ? Math.min(...roomPrices) : Number(liveDetails.basePrice || 0);
             return {
                 id: liveDetails.id,
                 slug: liveDetails.slug || id,
@@ -101,22 +100,6 @@ async function resolveCamp(id) {
         }
     } catch (e) {
         console.error('Error fetching live property from PMS DB:', e);
-    }
-
-    // 2. PMS HTTP API bridge
-    try {
-        const pmsRes = await requestPms(`/api/properties?tenantId=${pmsTenantId()}`);
-        if (pmsRes && pmsRes.payload && Array.isArray(pmsRes.payload.properties)) {
-            const cleanTarget = String(id).toLowerCase().replace('pkg-', '').trim();
-            const liveMatch = pmsRes.payload.properties.find(p => {
-                const cleanPId = String(p.id).toLowerCase().replace('pkg-', '').trim();
-                const cleanPSlug = String(p.slug || '').toLowerCase().replace('pkg-', '').trim();
-                return p.id === id || p.slug === id || cleanPId === cleanTarget || cleanPSlug === cleanTarget;
-            });
-            if (liveMatch) return liveMatch;
-        }
-    } catch (e) {
-        // Fall back gracefully if PMS is unreachable
     }
 
     // 3. Local Prisma database fallback
@@ -210,31 +193,7 @@ async function resolveCamp(id) {
         }
     }
 
-    // 4. Static catalog fallback
-    const cleanTarget = String(id).toLowerCase().replace('pkg-', '').trim();
-    const fallbackMatch = INITIAL_ALL_CAMPS.find(c => {
-        const cleanId = String(c.id).toLowerCase().replace('pkg-', '').trim();
-        const cleanSlug = String(c.slug || '').toLowerCase().replace('pkg-', '').trim();
-        return cleanId === cleanTarget ||
-               cleanSlug === cleanTarget ||
-               c.id === id ||
-               c.slug === id ||
-               c.pmsPropertyId === id ||
-               (Array.isArray(c.aliases) && c.aliases.includes(id));
-    });
-    return fallbackMatch || null;
-}
-
-export async function generateStaticParams() {
-    const params = new Set();
-    INITIAL_ALL_CAMPS.forEach(camp => {
-        if (camp.id) params.add(camp.id);
-        if (camp.slug) params.add(camp.slug);
-        if (Array.isArray(camp.aliases)) {
-            camp.aliases.forEach(a => params.add(a));
-        }
-    });
-    return Array.from(params).map(id => ({ id }));
+    return null;
 }
 
 export async function generateMetadata({ params }) {
